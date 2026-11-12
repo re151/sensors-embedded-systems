@@ -21,7 +21,7 @@ class Controller(Node):
     # Publisher to the topic /cmd_vel
     #----------------------------------------------------------
         self.publisher_ = self.create_publisher(Twist, 'cmd_vel', 10)
-        timer = 0.05 #seconds
+        timer = 0.1 #seconds
 
         # Publish velocity commands at 10 Hz
         self.timer = self.create_timer(timer, self.timer_callback)
@@ -62,7 +62,7 @@ class Controller(Node):
             LaserScan,
             'scan',
             self.scan_callback,
-            10)
+            qos_profile_sensor_data)
         self.scan_subscription  # prevent unused variable warning
     # ----------------------------------------------------------
     # Subscription to the topic /odom
@@ -81,12 +81,12 @@ class Controller(Node):
     # ----------------------------------------------------------
     # Reads the ground_truth data of robot's position and stores it in the variable self.odom_data
 
-        # self.gt_subscription = self.create_subscription(
-        #     Odometry,
-        #     'ground_truth',
-        #     self.gt_callback,
-        #     10)
-        # self.gt_subscription  # prevent unused variable warning
+    #     self.gt_subscription = self.create_subscription(
+    #         Odometry,
+    #         'ground_truth',
+    #         self.gt_callback,
+    #         10)
+    #     self.gt_subscription  # prevent unused variable warning
 
     @staticmethod
     def normalize_angle(angle):
@@ -114,10 +114,10 @@ class Controller(Node):
 
         distance = np.sqrt(((self.goal_pose[0] - x)**2 + (self.goal_pose[1]-y)**2))
 
-        if distance <= 1.0:
+        if distance <= 0.9:
 
             self.velx = 0.0
-            self.velz = 0.0
+            self.ang_velz = 0.0
             self.state = 'REACHED'
             self.get_logger().info(f'Goal reached')
         
