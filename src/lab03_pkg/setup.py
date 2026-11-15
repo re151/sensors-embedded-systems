@@ -24,7 +24,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'ekf = lab04_pkg.EKF:main',
+            'ekf = lab03_pkg.EKF:main',
+            'ext_ekf = lab03_pkg.Extended_EKF:main'
         ],
     },
 )

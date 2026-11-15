@@ -60,8 +60,8 @@ class Extend_KF(Node):
         self.w = 0
 
         # Reads the velocities from /odom at a fixed rate of 20 Hz
-        timer_period = 0.05  # seconds
-        self.timer = self.create_timer(timer_period, self.timer_callback)
+        self.timer_period = 0.05  # seconds
+        self.timer = self.create_timer(self.timer_period, self.timer_callback)
 
     # ---------------------------------------
     # Subscriber to the topic /landmarks
@@ -79,7 +79,7 @@ class Extend_KF(Node):
     # ==========================================================
 
     def odom_callback(self, msg):
-        self.v = np.sqrt(msg.twist.twist.linear.x**2 + msg.twist.twist.linear.y**2)
+        self.v = msg.twist.twist.linear.x
         self.w = msg.twist.twist.angular.z
         return 
     
@@ -149,7 +149,7 @@ class Extend_KF(Node):
         # Performing correction 
         z = np.array(z_hat).flatten()
             
-        self.my_filter.correction(z,self.Qt, landmarks)
+        self.my_filter.correction(z, self.Qt, landmarks)
 
         # ---------------------------------------
         # Update estimated state
