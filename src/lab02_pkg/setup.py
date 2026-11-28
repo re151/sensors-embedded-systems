@@ -1,6 +1,6 @@
 from setuptools import find_packages, setup
 
-package_name = 'py_pubsub'
+package_name = 'lab02_pkg'
 
 setup(
     name=package_name,
@@ -14,9 +14,9 @@ setup(
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='renan',
-    maintainer_email='renan.lopesrica@usp.br',
-    description='Examples of minimal publisher/subscriber using rclpy',
-    license='Apache License 2.0',
+    maintainer_email='renan.lopesrica@gmail.com',
+    description='TODO: Package description',
+    license='Apache-2.0',
     extras_require={
         'test': [
             'pytest',
@@ -24,8 +24,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'talker = py_pubsub.publisher_member_function:main',
-            'listener = py_pubsub.subscriber_member_function:main',
+            'controller = lab02_pkg.controller:main',
         ],
     },
 )
