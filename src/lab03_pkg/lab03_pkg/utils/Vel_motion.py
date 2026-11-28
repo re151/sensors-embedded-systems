@@ -129,8 +129,8 @@ def compute_ext_jacobian(x0, dt):
 
     else:  # Straight line motion
 
-        Gt = np.array([[1, 0, -dt*v*np.sin(theta), dt*np.cos(theta), -0.5*v*dt**2*np.sin(theta)],
-                        [0, 1, dt*v*np.cos(theta) , dt*np.sin(theta), 0.5*v*dt**2*np.cos(theta)],
+        Gt = np.array([[1, 0, -dt*v*np.sin(theta), dt*np.cos(theta), 0],
+                        [0, 1, dt*v*np.cos(theta) , dt*np.sin(theta), 0],
                         [0, 0, 1, 0, 0],
                         [0,0,0,1,0],
                         [0,0,0,0,1]])

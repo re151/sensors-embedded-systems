@@ -13,6 +13,7 @@
 /src/py_pubsub
 /src/my_node
 rosbag2_*/
+ros2bag/
 /src/turtlebot3_perception
 /src/turtlebot3_simulations
 

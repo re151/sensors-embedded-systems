@@ -61,7 +61,7 @@ class Ext_EKF(Node):
     # ---------------------------------------
     # Publisher to the topic /ekf
     # ---------------------------------------
-        self.ekf_pub = self.create_publisher(Odometry, '/ekf', 10)
+        self.ekf_pub = self.create_publisher(Odometry, '/ekf_ext', 10)
 
     # ---------------------------------------
     # Subscriber to the topic /odom (Prediction Step)
