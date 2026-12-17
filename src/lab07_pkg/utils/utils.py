@@ -5,7 +5,7 @@ import math
 class Differential_drive_robot():
     def __init__(self, 
                 init_pose,
-                max_linear_acc = 0.8,
+                max_linear_acc = 3.0,
                 max_ang_acc = 100 * math.pi /180,
                 max_lin_vel = 0.6, # m/s
                 min_lin_vel = 0.0, # m/s
@@ -111,8 +111,8 @@ w_samples = 20 # Samples of angular velocity
 
 # J = w_h * heading + w_v * vel + w_o * obst_dist
 weight_angle = 0.15 # w_h
-weight_vel = 0.40 # w_v
-weight_obs = 0.35 # w_o
+weight_vel = 0.60 # w_v
+weight_obs = 0.10 # w_o
 
 goal_dist_tol = 0.2
 collision_tol = 0.22

@@ -9,6 +9,7 @@ import yaml
 from geometry_msgs.msg import Twist, Point
 from sensor_msgs.msg import LaserScan
 from nav_msgs.msg import Odometry
+from landmark_msgs.msg import LandmarkArray
 
 from utils.utils import (Differential_drive_robot, normalize_angle, normalize, calc_nearest_obs,compute_cmd)
 
@@ -25,7 +26,7 @@ class DWA_node(Node):
         self.step_flag = 0 # Flag to indicate if the simulation ended
 
         self.goal_dist_tol = 0.3
-        self.collision_tol = 0.02
+        self.collision_tol = 0.15
 
         self.robot = Differential_drive_robot(init_pose=np.array([0.0, 0.0, 0.0])) #Initial pose of the robot [x, y, theta]
 
@@ -35,18 +36,18 @@ class DWA_node(Node):
     # --------------------------------------------------
     # Goal publisher/subscriber
     # --------------------------------------------------
-        with open('src/lab07_pkg/config/goals.yaml', 'r') as file:
-            data = yaml.safe_load(file)
+        # with open('src/lab07_pkg/config/goals.yaml', 'r') as file:
+        #     data = yaml.safe_load(file)
         
-        self.goals = data['goals'] 
+        # self.goals = data['goals'] 
 
-        # Dictionary: ID -> (x, y)
-        self.goal_map = {}
+        # # Dictionary: ID -> (x, y)
+        # self.goal_map = {}
 
-        for i, goal_id in enumerate(self.goals['id']):
+        # for i, goal_id in enumerate(self.goals['id']):
 
-            self.goal_map[goal_id] = (self.goals['x'][i],
-                                      self.goals['y'][i])
+        #     self.goal_map[goal_id] = (self.goals['x'][i],
+        #                               self.goals['y'][i])
 
         self.goal_publisher = self.create_publisher(Point, '/goal_pose',10)
 
@@ -95,12 +96,100 @@ class DWA_node(Node):
         # Publish mensages in 15Hz
         self.timer_period = 1/15 #seconds
         self.timer = self.create_timer(self.timer_period, self.timer_callback)
+
+    # ---------------------------------------
+    # Subscriber to the topic /landmarks
+    # ---------------------------------------
+        self.landmark_sub = self.create_subscription(LandmarkArray, '/camera/landmarks', self.landmark_callback,10)
+
+        # Variables to save the landmark readings
+        self.range = 0.0
+        self.bearings = 0.0
+
+        self.new_landmark_msg = False
+
+    # ---------------------------------------
+    # Subscriber to the topic /odom
+    # ---------------------------------------
+        self.odom_pose = np.zeros(3)
+        self.odom_received = False
+
+        self.odom_sub = self.create_subscription(Odometry, '/odom', self.odom_callback, 10)
     
     # --------------------------------------------
     # Robot variables 
     # --------------------------------------------
         self.lin_vel = 0 #Initial x velocity
-        self.ang_vel = 0 #Initial angular 
+        self.ang_vel = 0 #Initial angular
+
+    def odom_callback(self, msg):
+
+        self.odom_pose[0] = msg.pose.pose.position.x
+        self.odom_pose[1] = msg.pose.pose.position.y
+
+        q = msg.pose.pose.orientation
+
+        self.odom_pose[2] = np.arctan2(2.0 * (q.w * q.z + q.x * q.y), 
+                                       1.0 - 2.0 * (q.y**2 + q.z**2))
+
+        self.odom_received = True
+
+    def landmark_callback(self, msg):
+
+        # Wait until odometry is available
+        if not self.odom_received:
+            return
+
+        # Check if any landmarks have been detected
+        if len(msg.landmarks) == 0:
+            return
+
+        # Select the first valid landmark
+        landmark = msg.landmarks[0]
+
+        distance = float(landmark.range)
+        bearing = float(landmark.bearing)
+
+        # Validate measurements
+        if not np.isfinite(distance) or not np.isfinite(bearing):
+            return
+
+        if distance <= 0.0:
+            return
+
+        # Get real robot pose in odom frame
+        robot_x = self.odom_pose[0]
+        robot_y = self.odom_pose[1]
+        robot_theta = self.odom_pose[2]
+
+        # Transform landmark coordinates into odom frame
+        angle = robot_theta + bearing
+
+        goal_x = robot_x + distance * np.cos(angle)
+        goal_y = robot_y + distance * np.sin(angle)
+
+        # Update navigation goal
+        self.goal_pose = np.array([goal_x, goal_y])
+
+        self.goal_x = goal_x
+        self.goal_y = goal_y
+
+        self.goal_received = True
+        self.new_landmark_msg = True
+
+        # Reset the navigation task state for the new goal
+        self.step_counter = 1
+        self.step_flag = 0
+
+        self.get_logger().info(
+            f'AprilTag detected: '
+            f'range={distance:.2f} m, '
+            f'bearing={bearing:.2f} rad, '
+            f'goal_odom=({goal_x:.2f}, {goal_y:.2f})') 
+        
+        self.publish_goal(self.goal_pose)
+
+        
 
     def stop_robot(self):
 
@@ -169,8 +258,8 @@ class DWA_node(Node):
         range_min = msg.range_min # min value possible to measure 
         range_max = msg.range_max # max value possible to measure
         
-        scan_data = np.nan_to_num(scan_data, nan=range_min,
-                                  posinf=range_max,neginf=range_min)
+        scan_data = np.nan_to_num(scan_data, nan=range_max,
+                                  posinf=range_max,neginf=range_max)
 
         scan_data = np.clip(scan_data, range_min, range_max)
         
@@ -195,10 +284,13 @@ class DWA_node(Node):
         obstacle_angles = []
         obstacles = []
 
+        if not self.odom_received:
+            return
+
         # Robot pose
-        robot_x = self.robot.pose[0]
-        robot_y = self.robot.pose[1]
-        robot_theta = self.robot.pose[2]
+        robot_x = self.odom_pose[0]
+        robot_y = self.odom_pose[1]
+        robot_theta = self.odom_pose[2]
 
         # 5. Find the minimum distance in each sector
         for indices in sectors:
@@ -257,6 +349,12 @@ class DWA_node(Node):
         if self.step_flag != 0:
             return
 
+        if not self.odom_received:
+            return
+
+        # Synchronize the DWA robot model with real odometry
+        self.robot.pose = self.odom_pose.copy()
+
         dist_to_goal = np.linalg.norm(self.robot.pose[0:2] - self.goal_pose)
 
         self.get_logger().info(f'Initial distance to goal: {dist_to_goal}')
@@ -311,9 +409,9 @@ class DWA_node(Node):
         u = compute_cmd(self.robot, self.goal_pose, self.obstacles, self.timer_period)
 
         # 4. Send the command and/or update the robot pose
-        pose = self.robot.update_state(u, self.timer_period)
+        pose = self.robot.pose.copy() # self.robot.update_state(u, self.timer_period) (used for simulation)
 
-        self.robot.pose = pose # Update the robot pose 
+        # self.robot.pose = pose # Update the robot pose 
 
         # Check if the robot is in collision with obstacles
         nearest_obs, dist_to_obs = calc_nearest_obs(pose, self.obstacles) # nearest_obs = [x, y, distance] of the nearest obstacle
